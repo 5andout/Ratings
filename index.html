@@ -38,7 +38,7 @@
   #status { color: var(--muted); margin: 16px 0 8px; font-size: .9rem; min-height: 1.3em; }
   ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
   li {
-    display: flex; align-items: center; gap: 16px; padding: 14px 16px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 14px 16px;
     background: var(--card); border: 1px solid var(--line); border-radius: 12px;
   }
   .who { flex: 1; min-width: 0; }
@@ -48,6 +48,15 @@
   .rating { text-align: right; }
   .rating b { font-size: 1.6rem; font-variant-numeric: tabular-nums; display: block; line-height: 1.1; }
   .rating span { color: var(--muted); font-size: .75rem; }
+  .details {
+    flex-basis: 100%; margin: 0; padding-top: 10px; border-top: 1px solid var(--line);
+    display: grid; grid-template-columns: max-content 1fr; gap: 2px 14px; font-size: .8rem;
+  }
+  .details dt { color: var(--muted); }
+  .details dd { margin: 0; min-width: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .details dd.empty { color: var(--muted); }
+  .details pre { margin: 0; white-space: pre-wrap; font-size: .75rem; }
+  .photo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
   footer { margin-top: 32px; color: var(--muted); font-size: .8rem; }
 </style>
 </head>
@@ -75,6 +84,51 @@
   const ENDPOINT = "https://dashboard.fargorate.com/api/indexsearch?q=";
   const $ = (id) => document.getElementById(id);
   let players = [];
+
+  // Every field the search returns, in display order, with a plain label.
+  // Any field not listed here is still shown at the end under its raw name.
+  const FIELDS = [
+    ["effectiveRating", "Rating (effective)"],
+    ["rating", "Rating (games only)"],
+    ["provisionalRating", "Starter rating"],
+    ["robustness", "Rated games"],
+    ["location", "Location"],
+    ["readableId", "Player ID"],
+    ["id", "Internal ID"],
+    ["membershipId", "Membership ID"],
+    ["membershipNumber", "Membership number"],
+    ["lmsId", "League system ID"],
+    ["imageUrl", "Photo"],
+    ["shareMatches", "Shares matches"],
+    ["statsOverall", "Stats (overall)"],
+    ["statsByRating", "Stats (by opponent rating)"],
+    ["ratingHistory", "Rating history"],
+  ];
+  const SKIP = new Set(["firstName", "lastName"]);
+
+  function details(p) {
+    const dl = document.createElement("dl");
+    dl.className = "details";
+    const known = new Set(FIELDS.map(([k]) => k));
+    const rows = FIELDS.concat(Object.keys(p).filter((k) => !known.has(k) && !SKIP.has(k)).map((k) => [k, k]));
+    for (const [key, label] of rows) {
+      const v = p[key];
+      const dt = document.createElement("dt");
+      const dd = document.createElement("dd");
+      dt.textContent = label;
+      if (v === null || v === undefined || v === "") {
+        dd.textContent = "—"; dd.className = "empty";
+      } else if (typeof v === "object") {
+        const pre = document.createElement("pre");
+        pre.textContent = JSON.stringify(v, null, 1);
+        dd.appendChild(pre);
+      } else {
+        dd.textContent = String(v);
+      }
+      dl.append(dt, dd);
+    }
+    return dl;
+  }
 
   $("search").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -126,6 +180,12 @@
       if (games < 200) g.className = "warn";
       meta.appendChild(g);
       li.querySelector(".rating b").textContent = p.effectiveRating || p.rating || "—";
+      if (p.imageUrl && /^https:\/\//.test(p.imageUrl)) {
+        const img = document.createElement("img");
+        img.className = "photo"; img.alt = ""; img.src = p.imageUrl;
+        li.prepend(img);
+      }
+      li.appendChild(details(p));
       $("results").appendChild(li);
     }
   }
